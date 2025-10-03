@@ -1,0 +1,568 @@
+index.html<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Superman Cycle Adventure</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Arial', sans-serif;
+            background: linear-gradient(135deg, #1a2a6c, #b21f1f, #fdbb2d);
+            color: white;
+            overflow: hidden;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        
+        #gameContainer {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            max-width: 800px;
+            max-height: 600px;
+            background: #000;
+            border: 3px solid #FFD700;
+            border-radius: 10px;
+            overflow: hidden;
+        }
+        
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        
+        #ui {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+        
+        #hud {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            background: rgba(0, 0, 0, 0.7);
+            padding: 10px;
+            border-radius: 5px;
+            border: 2px solid #FFD700;
+        }
+        
+        #missionPanel {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: rgba(0, 0, 0, 0.7);
+            padding: 10px;
+            border-radius: 5px;
+            border: 2px solid #00FF00;
+            text-align: right;
+        }
+        
+        #controls {
+            position: absolute;
+            bottom: 10px;
+            right: 10px;
+            background: rgba(0, 0, 0, 0.7);
+            padding: 10px;
+            border-radius: 5px;
+            border: 2px solid #FF0000;
+        }
+        
+        #gameStart {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.9);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            z-index: 100;
+        }
+        
+        h1 {
+            font-size: 36px;
+            color: #FFD700;
+            margin-bottom: 20px;
+            text-shadow: 0 0 10px #FF0000;
+        }
+        
+        h2 {
+            font-size: 24px;
+            color: #00FF00;
+            margin-bottom: 20px;
+        }
+        
+        p {
+            font-size: 16px;
+            margin-bottom: 20px;
+            max-width: 500px;
+            line-height: 1.5;
+        }
+        
+        button {
+            background: linear-gradient(135deg, #FF0000, #FF8C00);
+            color: white;
+            border: none;
+            padding: 12px 25px;
+            margin: 10px;
+            border-radius: 50px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            pointer-events: auto;
+            transition: all 0.3s;
+            box-shadow: 0 0 10px #FF0000;
+        }
+        
+        button:hover {
+            transform: scale(1.05);
+            box-shadow: 0 0 15px #FF4500;
+        }
+        
+        .stat {
+            margin: 5px 0;
+            font-size: 14px;
+        }
+        
+        .mission-title {
+            font-size: 16px;
+            font-weight: bold;
+            color: #FFD700;
+            margin-bottom: 5px;
+        }
+        
+        .signal-info {
+            font-size: 18px;
+            color: #00FF00;
+            margin-top: 5px;
+        }
+        
+        .control-item {
+            margin: 3px 0;
+            font-size: 12px;
+        }
+    </style>
+</head>
+<body>
+    <div id="gameContainer">
+        <canvas id="gameCanvas"></canvas>
+        
+        <div id="ui">
+            <div id="hud">
+                <div class="stat">Gold: <span id="goldCount">0</span></div>
+                <div class="stat">Diamonds: <span id="diamondCount">0</span></div>
+                <div class="stat">Speed: <span id="speed">0</span> km/h</div>
+                <div class="stat">Found: <span id="treasuresFound">0</span>/10</div>
+            </div>
+            
+            <div id="missionPanel">
+                <div class="mission-title">MISSION: Find Gold in Desert</div>
+                <div class="signal-info">SIGNAL: <span id="signalDistance">2.1</span> KM</div>
+            </div>
+            
+            <div id="controls">
+                <div class="control-item">WASD/Arrows: Move</div>
+                <div class="control-item">SPACE: Jump</div>
+                <div class="control-item">SHIFT: Boost</div>
+                <div class="control-item">E: Radar</div>
+            </div>
+        </div>
+        
+        <div id="gameStart">
+            <h1>Superman Cycle Adventure</h1>
+            <h2>Gold & Diamond Quest</h2>
+            <p>Help Superman find treasure in desert caves and deliver it to poor families!</p>
+            <p>Use your radar device to detect signals up to 2 km away.</p>
+            <button id="startButton">START MISSION</button>
+        </div>
+    </div>
+
+    <script>
+        // Game variables
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        let gameStarted = false;
+        let supermanX = 400;
+        let supermanY = 300;
+        let supermanSpeed = 0;
+        let supermanAngle = 0;
+        let goldCount = 0;
+        let diamondCount = 0;
+        let treasuresFound = 0;
+        let radarActive = false;
+        
+        // Game objects
+        const treasures = [];
+        const obstacles = [];
+        const environment = [];
+        
+        // Initialize game
+        function init() {
+            // Set canvas size
+            canvas.width = canvas.offsetWidth;
+            canvas.height = canvas.offsetHeight;
+            
+            // Create environment
+            createEnvironment();
+            
+            // Create treasures
+            createTreasures();
+            
+            // Create obstacles
+            createObstacles();
+            
+            // Start game loop
+            gameLoop();
+        }
+        
+        function createEnvironment() {
+            // Create desert ground
+            for (let i = 0; i < 20; i++) {
+                environment.push({
+                    x: Math.random() * canvas.width,
+                    y: Math.random() * canvas.height,
+                    type: 'dune',
+                    size: Math.random() * 30 + 20
+                });
+            }
+            
+            // Create mountains
+            for (let i = 0; i < 5; i++) {
+                environment.push({
+                    x: Math.random() * canvas.width,
+                    y: Math.random() * canvas.height,
+                    type: 'mountain',
+                    size: Math.random() * 50 + 50
+                });
+            }
+            
+            // Create caves
+            for (let i = 0; i < 3; i++) {
+                environment.push({
+                    x: Math.random() * canvas.width,
+                    y: Math.random() * canvas.height,
+                    type: 'cave',
+                    size: 40
+                });
+            }
+        }
+        
+        function createTreasures() {
+            // Create gold
+            for (let i = 0; i < 7; i++) {
+                treasures.push({
+                    x: Math.random() * canvas.width,
+                    y: Math.random() * canvas.height,
+                    type: 'gold',
+                    collected: false,
+                    size: 15
+                });
+            }
+            
+            // Create diamonds
+            for (let i = 0; i < 3; i++) {
+                treasures.push({
+                    x: Math.random() * canvas.width,
+                    y: Math.random() * canvas.height,
+                    type: 'diamond',
+                    collected: false,
+                    size: 10
+                });
+            }
+        }
+        
+        function createObstacles() {
+            for (let i = 0; i < 10; i++) {
+                obstacles.push({
+                    x: Math.random() * canvas.width,
+                    y: Math.random() * canvas.height,
+                    type: Math.random() > 0.5 ? 'rock' : 'cactus',
+                    size: Math.random() * 20 + 15
+                });
+            }
+        }
+        
+        function drawEnvironment() {
+            // Draw desert background
+            ctx.fillStyle = '#d2b48c';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            // Draw environment objects
+            environment.forEach(obj => {
+                if (obj.type === 'dune') {
+                    ctx.fillStyle = '#c19a6b';
+                    ctx.beginPath();
+                    ctx.arc(obj.x, obj.y, obj.size, 0, Math.PI);
+                    ctx.fill();
+                } else if (obj.type === 'mountain') {
+                    ctx.fillStyle = '#8B4513';
+                    ctx.beginPath();
+                    ctx.moveTo(obj.x, obj.y);
+                    ctx.lineTo(obj.x - obj.size/2, obj.y + obj.size);
+                    ctx.lineTo(obj.x + obj.size/2, obj.y + obj.size);
+                    ctx.closePath();
+                    ctx.fill();
+                } else if (obj.type === 'cave') {
+                    ctx.fillStyle = '#654321';
+                    ctx.beginPath();
+                    ctx.arc(obj.x, obj.y, obj.size, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.fillStyle = '#000';
+                    ctx.beginPath();
+                    ctx.arc(obj.x, obj.y, obj.size/2, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            });
+            
+            // Draw obstacles
+            obstacles.forEach(obstacle => {
+                if (obstacle.type === 'rock') {
+                    ctx.fillStyle = '#696969';
+                    ctx.beginPath();
+                    ctx.arc(obstacle.x, obstacle.y, obstacle.size/2, 0, Math.PI * 2);
+                    ctx.fill();
+                } else {
+                    ctx.fillStyle = '#228B22';
+                    ctx.fillRect(obstacle.x - 5, obstacle.y - obstacle.size, 10, obstacle.size);
+                    ctx.beginPath();
+                    ctx.arc(obstacle.x, obstacle.y - obstacle.size, 10, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            });
+        }
+        
+        function drawSuperman() {
+            // Draw cycle
+            ctx.save();
+            ctx.translate(supermanX, supermanY);
+            ctx.rotate(supermanAngle);
+            
+            // Cycle body
+            ctx.fillStyle = '#ff0000';
+            ctx.fillRect(-15, -5, 30, 10);
+            
+            // Wheels
+            ctx.fillStyle = '#333';
+            ctx.beginPath();
+            ctx.arc(10, 0, 8, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.arc(-10, 0, 8, 0, Math.PI * 2);
+            ctx.fill();
+            
+            // Superman
+            ctx.fillStyle = '#0000ff';
+            ctx.fillRect(-5, -15, 10, 15); // Body
+            ctx.fillStyle = '#FFD700';
+            ctx.beginPath();
+            ctx.arc(0, -25, 8, 0, Math.PI * 2);
+            ctx.fill(); // Head
+            ctx.fillStyle = '#ffff00';
+            ctx.fillRect(-3, -18, 6, 6); // Symbol
+            
+            ctx.restore();
+        }
+        
+        function drawTreasures() {
+            treasures.forEach(treasure => {
+                if (!treasure.collected) {
+                    if (treasure.type === 'gold') {
+                        ctx.fillStyle = '#FFD700';
+                        ctx.beginPath();
+                        ctx.moveTo(treasure.x, treasure.y - treasure.size/2);
+                        ctx.lineTo(treasure.x - treasure.size/2, treasure.y + treasure.size/2);
+                        ctx.lineTo(treasure.x + treasure.size/2, treasure.y + treasure.size/2);
+                        ctx.closePath();
+                        ctx.fill();
+                    } else {
+                        ctx.fillStyle = '#ADD8E6';
+                        ctx.beginPath();
+                        ctx.moveTo(treasure.x, treasure.y - treasure.size/2);
+                        ctx.lineTo(treasure.x - treasure.size/2, treasure.y);
+                        ctx.lineTo(treasure.x, treasure.y + treasure.size/2);
+                        ctx.lineTo(treasure.x + treasure.size/2, treasure.y);
+                        ctx.closePath();
+                        ctx.fill();
+                    }
+                    
+                    // Radar detection effect
+                    if (radarActive) {
+                        const distance = Math.sqrt(
+                            Math.pow(supermanX - treasure.x, 2) + 
+                            Math.pow(supermanY - treasure.y, 2)
+                        );
+                        
+                        if (distance < 200) {
+                            ctx.strokeStyle = '#00FF00';
+                            ctx.setLineDash([5, 5]);
+                            ctx.beginPath();
+                            ctx.arc(treasure.x, treasure.y, 20, 0, Math.PI * 2);
+                            ctx.stroke();
+                            ctx.setLineDash([]);
+                        }
+                    }
+                }
+            });
+        }
+        
+        function checkCollisions() {
+            // Check treasure collisions
+            treasures.forEach(treasure => {
+                if (!treasure.collected) {
+                    const distance = Math.sqrt(
+                        Math.pow(supermanX - treasure.x, 2) + 
+                        Math.pow(supermanY - treasure.y, 2)
+                    );
+                    
+                    if (distance < 20) {
+                        treasure.collected = true;
+                        treasuresFound++;
+                        
+                        if (treasure.type === 'gold') {
+                            goldCount++;
+                        } else {
+                            diamondCount++;
+                        }
+                        
+                        document.getElementById('goldCount').textContent = goldCount;
+                        document.getElementById('diamondCount').textContent = diamondCount;
+                        document.getElementById('treasuresFound').textContent = treasuresFound;
+                        
+                        // Check if mission complete
+                        if (treasuresFound >= 10) {
+                            document.getElementById('missionPanel').innerHTML = `
+                                <div class="mission-title">MISSION COMPLETE!</div>
+                                <div class="signal-info">All Treasures Found</div>
+                            `;
+                        }
+                    }
+                }
+            });
+            
+            // Update radar distance
+            if (radarActive) {
+                let closestDistance = Infinity;
+                treasures.forEach(treasure => {
+                    if (!treasure.collected) {
+                        const distance = Math.sqrt(
+                            Math.pow(supermanX - treasure.x, 2) + 
+                            Math.pow(supermanY - treasure.y, 2)
+                        );
+                        if (distance < closestDistance) {
+                            closestDistance = distance;
+                        }
+                    }
+                });
+                
+                if (closestDistance < Infinity) {
+                    document.getElementById('signalDistance').textContent = (closestDistance / 100).toFixed(1);
+                } else {
+                    document.getElementById('signalDistance').textContent = "0.0";
+                }
+            }
+        }
+        
+        function updateSuperman() {
+            // Apply friction
+            supermanSpeed *= 0.95;
+            
+            // Update position based on speed and angle
+            supermanX += Math.sin(supermanAngle) * supermanSpeed;
+            supermanY -= Math.cos(supermanAngle) * supermanSpeed;
+            
+            // Keep within bounds
+            if (supermanX < 20) supermanX = 20;
+            if (supermanX > canvas.width - 20) supermanX = canvas.width - 20;
+            if (supermanY < 20) supermanY = 20;
+            if (supermanY > canvas.height - 20) supermanY = canvas.height - 20;
+            
+            // Update speed display
+            document.getElementById('speed').textContent = Math.abs(Math.round(supermanSpeed * 10));
+        }
+        
+        function gameLoop() {
+            if (gameStarted) {
+                // Clear canvas
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                
+                // Draw game elements
+                drawEnvironment();
+                drawTreasures();
+                drawSuperman();
+                
+                // Update game state
+                updateSuperman();
+                checkCollisions();
+            }
+            
+            // Continue game loop
+            requestAnimationFrame(gameLoop);
+        }
+        
+        // Handle keyboard controls
+        document.addEventListener('keydown', (e) => {
+            if (!gameStarted) return;
+            
+            switch(e.key) {
+                case 'ArrowUp':
+                case 'w':
+                    supermanSpeed = Math.min(supermanSpeed + 0.5, 8);
+                    break;
+                case 'ArrowDown':
+                case 's':
+                    supermanSpeed = Math.max(supermanSpeed - 0.5, -4);
+                    break;
+                case 'ArrowLeft':
+                case 'a':
+                    supermanAngle -= 0.1;
+                    break;
+                case 'ArrowRight':
+                case 'd':
+                    supermanAngle += 0.1;
+                    break;
+                case ' ':
+                    // Jump action
+                    break;
+                case 'Shift':
+                    // Boost
+                    supermanSpeed *= 1.5;
+                    break;
+                case 'e':
+                    radarActive = !radarActive;
+                    break;
+            }
+        });
+        
+        // Start game button
+        document.getElementById('startButton').addEventListener('click', () => {
+            document.getElementById('gameStart').style.display = 'none';
+            gameStarted = true;
+        });
+        
+        // Initialize game when page loads
+        window.addEventListener('load', init);
+        
+        // Handle window resize
+        window.addEventListener('resize', () => {
+            canvas.width = canvas.offsetWidth;
+            canvas.height = canvas.offsetHeight;
+        });
+    </script>
+</body>
+</html>
